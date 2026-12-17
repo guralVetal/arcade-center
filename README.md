@@ -57,15 +57,10 @@ Compose запускає сервіси по черзі: `postgres` → `migrate
 
 ## Активація адміністратора
 
-`packages/db/src/seed.ts` створює ролі `user` і `admin`, а користувачу з `ADMIN_EMAIL` призначає роль `admin`. Сам користувач скриптом **не створюється**: рядок у таблиці `users` з'являється лише після першого входу. Тому порядок такий:
-
 1. Вкажи `ADMIN_EMAIL` у `.env` і запусти стек.
 2. Відкрий http://localhost:5173/login і увійди через Firebase саме з цим email.
-3. Перезапусти seed:
-   ```bash
-   docker compose run --rm seed
-   ```
-4. Вийди й увійди знову. Під час входу бекенд оновлює custom claims у Firebase, і в меню з'являється розділ «Адмін».
+
+Під час входу бекенд сам призначає користувачу з `ADMIN_EMAIL` роль `admin`, якщо в нього ще немає жодної ролі, і оновлює custom claims у Firebase. Розділ «Адмін» з'являється в меню одразу. Якщо роль уже задана (наприклад, адміна понизили через адмінку), вхід її не змінює. Щоб примусово повернути роль, виконай `docker compose run --rm seed`: `packages/db/src/seed.ts` створює ролі `user` і `admin` і призначає `admin` наявному користувачу з `ADMIN_EMAIL`.
 
 ## Гібридний режим (Postgres у Docker, застосунки нативно)
 
@@ -143,6 +138,8 @@ pnpm stop:prod
 
 `apps/scraper` щогодини з 08:00 до 18:00 (cron `0 8-18/1 * * *`, у Docker `TZ=Europe/Kyiv`) збирає курси обмінників Львова й ціни на нафту. Кожен запуск записується в таблицю `cron_runs`, її видно в адмінці. Логи: `docker compose logs -f scraper`, на кожному запуску з'являється рядок `cron tick — starting jobs`.
 
+Під час старту scraper перевіряє таблиці: якщо курсів обмінників або цін на нафту ще немає (наприклад, на свіжій установці), відповідна задача запускається одразу, без очікування наступного cron-тіку. У логах це рядок `initial run: …`.
+
 ## Перевірка після запуску
 
 Після входу на `/login` пройдись сторінками:
@@ -198,14 +195,15 @@ pnpm db:push <ssh-alias>             # відправити свою
 pnpm db:pull <ssh-alias> --force     # ігнорувати розбіжність версій Postgres
 ```
 
-Контейнер `mma-postgres` має бути запущений. Для `pull` і `push` потрібен SSH-аліас у `~/.ssh/config`, який підключається без пароля; перевірка: `ssh -o BatchMode=yes <alias> true`. Детальніше: [docs/db-sync.md](docs/db-sync.md).
+Контейнер сервісу `postgres` має бути запущений (`docker compose up -d postgres`). Для `pull` і `push` потрібен SSH-аліас у `~/.ssh/config`, який підключається без пароля; перевірка: `ssh -o BatchMode=yes <alias> true`. Детальніше: [docs/db-sync.md](docs/db-sync.md).
 
 ## Часті проблеми
 
 - **Бекенд не стартує.** Подивись `docker compose logs seed backend`. Найчастіше бракує `ADMIN_EMAIL` (тоді падає `seed`, а бекенд на нього чекає), `OPEN_WEATHER_MAP_KEY` або облікових даних Firebase (немає ні `secrets/firebase-service-account.json`, ні всіх трьох `FIREBASE_*`).
 - **Порт 5435 зайнятий** іншим контейнером Postgres. Зупини його: `docker stop <container-name>`.
 - **Немає токена в запитах (401).** Перевір, що заповнені `VITE_FIREBASE_*` і що ти увійшов через `/login`.
-- **Не з'являється адмінка.** Користувач з `ADMIN_EMAIL` ще не входив, тож seed не мав кого призначити адміном. Спершу увійди, потім `docker compose run --rm seed`, потім увійди повторно.
+- **Не з'являється адмінка.** Перевір, що входиш саме з `ADMIN_EMAIL` і що в логах бекенда є рядок `[bootstrap-admin] granted admin role`. Якщо в користувача вже була інша роль, виконай `docker compose run --rm seed` і онови сторінку.
+- **Немає даних на сторінках курсів обмінників і нафти.** Scraper збирає їх одразу при старті, якщо таблиці порожні, а далі щогодини з 08:00 до 18:00. Перевір `docker compose logs scraper`: там має бути рядок `initial run: …`.
 - **У гібридному режимі бекенд не підключається до БД** (`getaddrinfo ENOTFOUND postgres`). Бракує `.env.local` з `DB_HOST=localhost` і `DB_PORT=5435`, див. розділ «Гібридний режим».
 
 ## Граф коду (understand-anything)

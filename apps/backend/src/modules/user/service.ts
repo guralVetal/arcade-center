@@ -30,12 +30,31 @@ async function syncFirebaseClaims(
   }
 }
 
-export function userService(db: Db, firebase: admin.app.App) {
+/**
+ * @param adminEmail bootstrap admin (ADMIN_EMAIL). On login, this user gets the `admin`
+ *   role if they have no role yet — so a fresh install needs no re-run of the seed after
+ *   the first sign-in. A role that is already set (e.g. demoted via the admin UI) is kept.
+ */
+export function userService(db: Db, firebase: admin.app.App, adminEmail?: string) {
   const q = userQueries(db);
   const updateThenJoin = async (email: string, patch: Parameters<typeof q.updateByEmail>[1]) => {
     const updated = await q.updateByEmail(email, patch);
     if (!updated[0]) return updated;
     return q.findByEmailWithRole(email);
+  };
+  type UserRow = Awaited<ReturnType<typeof q.findByEmailWithRole>>[number];
+  const bootstrapAdmin = async (email: string, row: UserRow): Promise<UserRow> => {
+    if (!adminEmail || row.roleid != null) return row;
+    if (email.toLowerCase() !== adminEmail.toLowerCase()) return row;
+    const adminRoleId = await q.findRoleIdByCode("admin");
+    if (adminRoleId == null) {
+      console.warn("[bootstrap-admin] role 'admin' not found — run the seed");
+      return row;
+    }
+    await q.updateByEmail(email, { roleid: adminRoleId });
+    console.log(`[bootstrap-admin] granted admin role to ${email}`);
+    const after = await q.findByEmailWithRole(email);
+    return after[0] ?? row;
   };
   return {
     byEmail: q.findByEmailWithRole,
@@ -44,8 +63,9 @@ export function userService(db: Db, firebase: admin.app.App) {
     getOrCreateByEmail: async (data: UserBootstrap) => {
       const existing = await q.findByEmailWithRole(data.email);
       if (existing[0]) {
-        await syncFirebaseClaims(firebase, data.email, existing[0].roleCode, existing[0].blocked);
-        return existing[0];
+        const row = await bootstrapAdmin(data.email, existing[0]);
+        await syncFirebaseClaims(firebase, data.email, row.roleCode, row.blocked);
+        return row;
       }
       const now = new Date();
       await q.insertIgnoreEmailConflict({
@@ -57,7 +77,7 @@ export function userService(db: Db, firebase: admin.app.App) {
         lastlogin: now,
       });
       const after = await q.findByEmailWithRole(data.email);
-      const row = after[0];
+      const row = after[0] ? await bootstrapAdmin(data.email, after[0]) : undefined;
       if (row) {
         await syncFirebaseClaims(firebase, data.email, row.roleCode, row.blocked);
       }

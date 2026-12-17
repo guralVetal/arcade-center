@@ -30,6 +30,11 @@ export function userQueries(db: Db) {
     insertIgnoreEmailConflict: (row: typeof schema.users.$inferInsert) =>
       db.insert(schema.users).values(row).onConflictDoNothing({ target: schema.users.email }).returning(),
 
+    findRoleIdByCode: async (code: string): Promise<number | null> => {
+      const rows = await db.select({ id: schema.roles.id }).from(schema.roles).where(eq(schema.roles.code, code));
+      return rows[0]?.id ?? null;
+    },
+
     updateByEmail: (email: string, patch: Partial<typeof schema.users.$inferInsert>) =>
       db.update(schema.users).set(patch).where(eq(schema.users.email, email)).returning(),
   };

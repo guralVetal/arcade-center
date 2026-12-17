@@ -19,37 +19,55 @@ err()  { printf '%s[db-sync]%s %s\n' "$C_RED"    "$C_RESET" "$*" >&2; }
 die()  { err "$*"; exit 1; }
 
 # --- Config ---
-CONTAINER=mma-postgres
+# Containers are found by their compose service name (no fixed container_name),
+# so several copies of the project can coexist on one Docker host.
+PG_SERVICE=postgres
 DB_NAME=currencydb
 DB_USER=postgres
 LOCAL_BACKUP_DIR="$REPO_ROOT/.db-sync-backups"
 REMOTE_BACKUP_DIR='~/.db-sync-backups'   # single-quoted: must expand on remote shell
 MAX_BACKUPS=5
 LOCAL_COMPOSE_SERVICES=(backend scraper)
-REMOTE_CONTAINERS=(mma-backend mma-scraper)
+REMOTE_SERVICES=(backend scraper)
+# Optional: compose project name on the remote host (e.g. its folder name), needed
+# only if more than one copy of the project runs there.
+REMOTE_PROJECT="${DB_SYNC_REMOTE_PROJECT:-}"
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=10)
 COMPOSE_FILE="$REPO_ROOT/docker-compose.yml"
+
+CONTAINER=""          # local postgres container id, set by check_local_prereqs
+REMOTE_CONTAINER=""   # remote postgres container id, set by check_remote_prereqs
+REMOTE_CONTAINERS=()  # remote backend/scraper ids stopped by stop_remote_services
 
 ensure_local_backup_dir() {
   mkdir -p "$LOCAL_BACKUP_DIR"
 }
 
 # --- Pre-flight ---
-container_running() {
-  docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null | grep -qx true
-}
-
 check_local_prereqs() {
   command -v docker >/dev/null || die "docker not found in PATH"
-  container_running "$CONTAINER" || die "container $CONTAINER is not running — try: docker compose up -d postgres"
+  CONTAINER=$(docker compose -f "$COMPOSE_FILE" ps -q --status running "$PG_SERVICE" 2>/dev/null || true)
+  [ -n "$CONTAINER" ] || die "$PG_SERVICE container is not running — try: docker compose up -d $PG_SERVICE"
+}
+
+# Prints ids of running containers of a compose service on the remote host.
+remote_service_ids() {
+  local alias="$1" svc="$2"
+  local filters="--filter label=com.docker.compose.service=$svc"
+  [ -n "$REMOTE_PROJECT" ] && filters="$filters --filter label=com.docker.compose.project=$REMOTE_PROJECT"
+  ssh "${SSH_OPTS[@]}" "$alias" "docker ps -q $filters"
 }
 
 check_remote_prereqs() {
   local alias="$1"
-  ssh "${SSH_OPTS[@]}" "$alias" true \
-    || die "cannot SSH to '$alias' — check ~/.ssh/config and that the host is reachable"
-  ssh "${SSH_OPTS[@]}" "$alias" "command -v docker >/dev/null && docker inspect -f '{{.State.Running}}' $CONTAINER 2>/dev/null | grep -qx true" \
-    || die "remote container $CONTAINER is not running on '$alias'"
+  ssh "${SSH_OPTS[@]}" "$alias" "command -v docker >/dev/null" \
+    || die "cannot SSH to '$alias' or docker is missing there — check ~/.ssh/config and that the host is reachable"
+  local ids count
+  ids=$(remote_service_ids "$alias" "$PG_SERVICE")
+  count=$(printf '%s' "$ids" | grep -c . || true)
+  [ "$count" -ge 1 ] || die "remote $PG_SERVICE container is not running on '$alias'"
+  [ "$count" -eq 1 ] || die "found $count running $PG_SERVICE containers on '$alias' — set DB_SYNC_REMOTE_PROJECT to the remote compose project name"
+  REMOTE_CONTAINER="$ids"
 }
 
 acquire_lock() {
@@ -63,7 +81,7 @@ get_local_pg_major() {
 }
 get_remote_pg_major() {
   local alias="$1"
-  ssh "${SSH_OPTS[@]}" "$alias" "docker exec $CONTAINER postgres --version" | grep -oE '[0-9]+' | head -1
+  ssh "${SSH_OPTS[@]}" "$alias" "docker exec $REMOTE_CONTAINER postgres --version" | grep -oE '[0-9]+' | head -1
 }
 
 check_pg_version_match() {
@@ -97,8 +115,8 @@ check_disk_space_local() {
 check_disk_space_remote() {
   local alias="$1"
   local size_bytes free_kb
-  size_bytes=$(ssh "${SSH_OPTS[@]}" "$alias" "docker exec $CONTAINER psql -U $DB_USER -d postgres -tAc \"SELECT pg_database_size('$DB_NAME')\"" 2>/dev/null || echo 0)
-  free_kb=$(ssh "${SSH_OPTS[@]}" "$alias" "docker exec $CONTAINER df -P /var/lib/postgresql/data | awk 'NR==2 {print \$4}'")
+  size_bytes=$(ssh "${SSH_OPTS[@]}" "$alias" "docker exec $REMOTE_CONTAINER psql -U $DB_USER -d postgres -tAc \"SELECT pg_database_size('$DB_NAME')\"" 2>/dev/null || echo 0)
+  free_kb=$(ssh "${SSH_OPTS[@]}" "$alias" "docker exec $REMOTE_CONTAINER df -P /var/lib/postgresql/data | awk 'NR==2 {print \$4}'")
   local free_bytes=$((free_kb * 1024))
   local need=$((size_bytes * 2))
   if [ "$need" -gt 0 ] && [ "$free_bytes" -lt "$need" ]; then
@@ -134,7 +152,7 @@ cleanup() {
       || err "failed to restart local services — start them manually"
   fi
   if [ -n "$NEEDS_REMOTE_RESTART" ]; then
-    log "Restarting remote services on $NEEDS_REMOTE_RESTART: ${REMOTE_CONTAINERS[*]}"
+    log "Restarting remote services on $NEEDS_REMOTE_RESTART: ${REMOTE_SERVICES[*]}"
     ssh "${SSH_OPTS[@]}" "$NEEDS_REMOTE_RESTART" docker start "${REMOTE_CONTAINERS[@]}" \
       || err "failed to restart remote services on $NEEDS_REMOTE_RESTART — restart them manually"
   fi
@@ -169,7 +187,7 @@ backup_remote() {
   local alias="$1" prefix="${2:-pre-push}"
   local remote_path="${REMOTE_BACKUP_DIR}/${prefix}-$(timestamp).dump"
   log "Backing up remote $DB_NAME on '$alias' → $remote_path"
-  ssh "${SSH_OPTS[@]}" "$alias" "mkdir -p $REMOTE_BACKUP_DIR && docker exec $CONTAINER pg_dump -Fc -U $DB_USER $DB_NAME > $remote_path"
+  ssh "${SSH_OPTS[@]}" "$alias" "mkdir -p $REMOTE_BACKUP_DIR && docker exec $REMOTE_CONTAINER pg_dump -Fc -U $DB_USER $DB_NAME > $remote_path"
 }
 
 rotate_backups_remote() {
@@ -179,22 +197,35 @@ rotate_backups_remote() {
 
 stop_remote_services() {
   local alias="$1"
-  log "Stopping remote services on '$alias': ${REMOTE_CONTAINERS[*]}"
+  local svc id
+  REMOTE_CONTAINERS=()
+  for svc in "${REMOTE_SERVICES[@]}"; do
+    while read -r id; do
+      [ -n "$id" ] && REMOTE_CONTAINERS+=("$id")
+    done < <(remote_service_ids "$alias" "$svc")
+  done
+  if [ "${#REMOTE_CONTAINERS[@]}" -eq 0 ]; then
+    log "No running remote services (${REMOTE_SERVICES[*]}) on '$alias' — nothing to stop"
+    return 0
+  fi
+  log "Stopping remote services on '$alias': ${REMOTE_SERVICES[*]}"
   ssh "${SSH_OPTS[@]}" "$alias" docker stop "${REMOTE_CONTAINERS[@]}"
   NEEDS_REMOTE_RESTART="$alias"
 }
 
 start_remote_services() {
   local alias="$1"
-  ssh "${SSH_OPTS[@]}" "$alias" docker start "${REMOTE_CONTAINERS[@]}"
+  if [ "${#REMOTE_CONTAINERS[@]}" -gt 0 ]; then
+    ssh "${SSH_OPTS[@]}" "$alias" docker start "${REMOTE_CONTAINERS[@]}"
+  fi
   NEEDS_REMOTE_RESTART=""
 }
 
 drop_recreate_remote() {
   local alias="$1"
   log "Dropping and recreating remote $DB_NAME on '$alias'"
-  ssh "${SSH_OPTS[@]}" "$alias" "docker exec $CONTAINER psql -U $DB_USER -d postgres -c \"DROP DATABASE IF EXISTS $DB_NAME WITH (FORCE);\"" >/dev/null
-  ssh "${SSH_OPTS[@]}" "$alias" "docker exec $CONTAINER psql -U $DB_USER -d postgres -c \"CREATE DATABASE $DB_NAME;\"" >/dev/null
+  ssh "${SSH_OPTS[@]}" "$alias" "docker exec $REMOTE_CONTAINER psql -U $DB_USER -d postgres -c \"DROP DATABASE IF EXISTS $DB_NAME WITH (FORCE);\"" >/dev/null
+  ssh "${SSH_OPTS[@]}" "$alias" "docker exec $REMOTE_CONTAINER psql -U $DB_USER -d postgres -c \"CREATE DATABASE $DB_NAME;\"" >/dev/null
 }
 
 do_pull() {
@@ -211,7 +242,7 @@ do_pull() {
   drop_recreate_local
 
   log "Streaming remote dump from '$ALIAS' into local $DB_NAME"
-  ssh "${SSH_OPTS[@]}" "$ALIAS" "docker exec $CONTAINER pg_dump -Fc -U $DB_USER $DB_NAME" \
+  ssh "${SSH_OPTS[@]}" "$ALIAS" "docker exec $REMOTE_CONTAINER pg_dump -Fc -U $DB_USER $DB_NAME" \
     | docker exec -i "$CONTAINER" pg_restore -U "$DB_USER" -d "$DB_NAME" --no-owner --no-acl
 
   start_local_services
@@ -233,7 +264,7 @@ do_push() {
 
   log "Streaming local dump → remote $DB_NAME on '$ALIAS'"
   docker exec "$CONTAINER" pg_dump -Fc -U "$DB_USER" "$DB_NAME" \
-    | ssh "${SSH_OPTS[@]}" "$ALIAS" "docker exec -i $CONTAINER pg_restore -U $DB_USER -d $DB_NAME --no-owner --no-acl"
+    | ssh "${SSH_OPTS[@]}" "$ALIAS" "docker exec -i $REMOTE_CONTAINER pg_restore -U $DB_USER -d $DB_NAME --no-owner --no-acl"
 
   start_remote_services "$ALIAS"
   log "Push to '$ALIAS' complete."
