@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX IF NOT EXISTS "game_sessions_sudoku_daily_unique" ON "game_sessions" USING btree ("user_id",("settings"->>'dailyDate')) WHERE "game_sessions"."game_code" = 'sudoku' AND ("game_sessions"."settings" ? 'dailyDate');

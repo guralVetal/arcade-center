@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+**/dist
+.git
+.turbo
+.vscode
+.idea
+**/.env
+firebase-service-account.json
+**/*.tsbuildinfo
+**/.env.prod
+secrets/

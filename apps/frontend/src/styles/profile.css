@@ -1,0 +1,645 @@
+/* ===== Player profile ===================================================== */
+/* Neutral surfaces use translucent ink so the same rules work in light and dark themes. */
+
+.profile-page {
+  --profile-line: rgba(127, 127, 127, 0.22);
+  --profile-soft: rgba(127, 127, 127, 0.08);
+  --rarity-common: #8a8f98;
+  --rarity-rare: #2a78d6;
+  --rarity-epic: #8b5cf6;
+  --rarity-legendary: #eda100;
+}
+
+.profile-card {
+  margin-bottom: 16px;
+  border-radius: 12px;
+  box-shadow: 1px 10px 16px rgba(0, 0, 0, 0.25);
+  min-width: 0;
+}
+
+.profile-muted {
+  opacity: 0.7;
+  margin: 0;
+}
+
+.profile-note {
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+/* --- Header ---------------------------------------------------------------- */
+
+.profile-header .ant-card-body {
+  display: grid;
+  gap: 20px;
+}
+
+.profile-header__identity {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.profile-header__avatar {
+  position: relative;
+  flex: none;
+}
+
+.profile-avatar--placeholder {
+  background: linear-gradient(135deg, #6250d6, #2a78d6) !important;
+}
+
+.profile-header__avatar-edit {
+  position: absolute !important;
+  right: -2px;
+  bottom: -2px;
+}
+
+.profile-header__names {
+  flex: 1;
+  min-width: 180px;
+}
+
+.profile-header__names h2 {
+  margin: 0 0 4px;
+  font-size: 26px;
+  overflow-wrap: anywhere;
+}
+
+.profile-header__facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.profile-header__facts div,
+.profile-tile {
+  background: var(--profile-soft);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+.profile-header__facts dt,
+.profile-tile span {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.profile-header__facts dd {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+/* --- Level ----------------------------------------------------------------- */
+
+.profile-level__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.profile-level__badge {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: linear-gradient(90deg, #8b5cf6, #2a78d6);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.profile-level__xp {
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-level__xp b {
+  font-size: 18px;
+}
+
+.profile-level .ant-progress-inner {
+  height: 12px;
+}
+
+.profile-level .ant-progress-bg {
+  height: 12px !important;
+  transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.profile-level__hint {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+/* --- Tiles & overall stats ------------------------------------------------- */
+
+.profile-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.profile-tile {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--profile-line);
+}
+
+.profile-tile b {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-tile small {
+  font-size: 14px;
+  opacity: 0.6;
+}
+
+.profile-overall,
+.game-stats-card__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+}
+
+.profile-overall dt,
+.game-stats-card__list dt {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.profile-overall dd,
+.game-stats-card__list dd {
+  margin: 0;
+  font-weight: 700;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-split {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+/* --- Records ---------------------------------------------------------------- */
+
+.records-grid,
+.game-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.record-card,
+.game-stats-card {
+  border: 1px solid var(--profile-line);
+  border-top: 4px solid var(--profile-line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+
+.record-card h4,
+.game-stats-card h4 {
+  margin: 0 0 8px;
+}
+
+.game-stats-card header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.game-stats-card header h4 {
+  margin: 0;
+}
+
+.game-stats-card__empty {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.record-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.record-list__value {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.record-list__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.record-card__extra {
+  margin: 8px 0 0;
+}
+
+/* --- Medals ----------------------------------------------------------------- */
+
+.profile-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.profile-filters .ant-segmented {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.medals-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.medals-list {
+  display: grid;
+  gap: 10px;
+}
+
+.medal {
+  --rarity: var(--rarity-common);
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--profile-line);
+  border-left: 4px solid var(--rarity);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--rarity) 12%, transparent), transparent 60%);
+  min-width: 0;
+}
+
+.medal--rare { --rarity: var(--rarity-rare); }
+.medal--epic { --rarity: var(--rarity-epic); }
+.medal--legendary { --rarity: var(--rarity-legendary); }
+
+.medal--legendary.medal--unlocked {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--rarity) 50%, transparent), 0 0 18px color-mix(in srgb, var(--rarity) 30%, transparent);
+}
+
+.medal--locked {
+  background: none;
+}
+
+.medal--locked .medal__icon,
+.medal--locked h4 {
+  opacity: 0.55;
+}
+
+.medal__icon {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  background: color-mix(in srgb, var(--rarity) 20%, transparent);
+  border: 2px solid var(--rarity);
+}
+
+.medal--compact .medal__icon {
+  width: 40px;
+  height: 40px;
+  font-size: 22px;
+}
+
+.medal__body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.medal__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.medal__head h4 {
+  margin: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.medal__rarity {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--rarity);
+}
+
+.medal__desc {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.medal__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+}
+
+.medal__xp {
+  font-weight: 700;
+}
+
+.medal__status,
+.medal__date {
+  opacity: 0.7;
+  font-size: 12px;
+}
+
+/* --- Charts ----------------------------------------------------------------- */
+
+.profile-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 16px;
+}
+
+.profile-chart {
+  position: relative;
+  height: 240px;
+}
+
+.dist-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.dist-bars li {
+  display: grid;
+  grid-template-columns: minmax(90px, 140px) 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.dist-bars__label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dist-bars__swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.dist-bars__track {
+  height: 10px;
+  border-radius: 4px;
+  background: var(--profile-soft);
+  overflow: hidden;
+}
+
+.dist-bars__fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+}
+
+.dist-bars__value {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.winloss__bar {
+  display: flex;
+  gap: 2px;
+  height: 16px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--profile-soft);
+}
+
+.winloss__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 12px;
+}
+
+.winloss__legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  margin-right: 6px;
+}
+
+/* --- Activity ---------------------------------------------------------------- */
+
+.activity-row {
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center !important;
+}
+
+.activity-row__icon {
+  font-size: 24px;
+}
+
+.activity-row__main {
+  flex: 1;
+  min-width: 180px;
+  display: grid;
+  gap: 2px;
+}
+
+.activity-row__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* --- Welcome, avatar picker --------------------------------------------------- */
+
+.profile-welcome h3 {
+  margin-top: 0;
+}
+
+.profile-welcome__games {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.avatar-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.avatar-picker__item {
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 50%;
+  font-size: 30px;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.avatar-picker__item:hover:not(:disabled),
+.avatar-picker__item:focus-visible {
+  transform: scale(1.08);
+  outline: 2px solid #2a78d6;
+  outline-offset: 2px;
+}
+
+/* --- Level up animation ---------------------------------------------------------- */
+
+.level-up-modal {
+  text-align: center;
+}
+
+.level-up {
+  position: relative;
+  width: 140px;
+  height: 140px;
+  margin: 8px auto 12px;
+  display: grid;
+  place-items: center;
+}
+
+.level-up__rays {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #eda10000, #eda100aa, #8b5cf600, #8b5cf6aa, #2a78d600, #2a78d6aa, #eda10000);
+  animation: level-up-spin 3s linear infinite;
+  filter: blur(2px);
+}
+
+.level-up__badge {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+  color: #fff;
+  background: linear-gradient(135deg, #8b5cf6, #2a78d6);
+  box-shadow: 0 6px 24px rgba(98, 80, 214, 0.5);
+  animation: level-up-pop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.level-up__badge small {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.level-up__badge b {
+  font-size: 40px;
+  line-height: 1;
+}
+
+.game-progression {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+}
+
+.game-progression__xp {
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.game-progression__lines {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+@keyframes level-up-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes level-up-pop {
+  from { transform: scale(0.3); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .level-up__rays,
+  .level-up__badge {
+    animation: none;
+  }
+}
+
+/* --- Responsive -------------------------------------------------------------- */
+
+@media (max-width: 1024px) {
+  .profile-split,
+  .profile-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .profile-tiles,
+  .profile-header__facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .profile-header__settings {
+    width: 100%;
+  }
+
+  .profile-level__badge {
+    font-size: 22px;
+  }
+
+  .dist-bars li {
+    grid-template-columns: 1fr auto;
+  }
+
+  .dist-bars__track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

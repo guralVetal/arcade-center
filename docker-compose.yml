@@ -1,0 +1,147 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mma-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-currencydb}
+    ports:
+      - "5435:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-currencydb}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      target: dev
+    container_name: mma-migrate
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-currencydb}
+    command: ["pnpm", "--filter", "@pkg/db", "migrate"]
+
+  seed:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      target: dev
+    container_name: mma-seed
+    restart: "no"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-currencydb}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+    command: ["pnpm", "--filter", "@pkg/db", "seed"]
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      target: dev
+    container_name: mma-backend
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      seed:    { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+    environment:
+      NODE_OPTIONS: "--conditions=development"
+      PORT: "4000"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-currencydb}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      FIREBASE_PROJECT_ID:  ${FIREBASE_PROJECT_ID:-}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-}
+      FIREBASE_PRIVATE_KEY:  ${FIREBASE_PRIVATE_KEY:-}
+      FIREBASE_SERVICE_ACCOUNT_FILE: ${FIREBASE_SERVICE_ACCOUNT_FILE:-/secrets/firebase-service-account.json}
+      OPEN_WEATHER_MAP_KEY: ${OPEN_WEATHER_MAP_KEY:-}
+      RAPIDAPI_KEY: ${RAPIDAPI_KEY:-}
+    ports:
+      - "4000:4000"
+    volumes:
+      - .:/repo
+      - ./secrets:/secrets:ro
+      - /repo/node_modules
+      - /repo/apps/frontend/node_modules
+      - /repo/apps/backend/node_modules
+      - /repo/apps/scraper/node_modules
+      - /repo/packages/shared/node_modules
+      - /repo/packages/db/node_modules
+      - /repo/packages/scraper/node_modules
+
+  scraper:
+    build:
+      context: .
+      dockerfile: docker/scraper.Dockerfile
+      target: dev
+    container_name: mma-scraper
+    restart: unless-stopped
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+    environment:
+      NODE_OPTIONS: "--conditions=development"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-currencydb}
+      TZ: Europe/Kyiv
+    volumes:
+      - .:/repo
+      - /repo/node_modules
+      - /repo/apps/scraper/node_modules
+      - /repo/packages/shared/node_modules
+      - /repo/packages/db/node_modules
+      - /repo/packages/scraper/node_modules
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+      target: dev
+    container_name: mma-frontend
+    restart: unless-stopped
+    depends_on:
+      backend: { condition: service_started }
+    environment:
+      BACKEND_URL: http://backend:4000
+      VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-}
+      VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-}
+      VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
+      VITE_FIREBASE_STORAGE_BUCKET: ${VITE_FIREBASE_STORAGE_BUCKET:-}
+      VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID:-}
+      VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
+    ports:
+      - "5173:5173"
+    volumes:
+      - .:/repo
+      - /repo/node_modules
+      - /repo/apps/frontend/node_modules
+      - /repo/packages/shared/node_modules
+
+volumes:
+  pgdata:

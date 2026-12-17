@@ -1,0 +1,10 @@
+{
+	# Only used for HTTPS certificates when DOMAIN is a real domain name
+	email {$ACME_EMAIL:admin@localhost}
+}
+
+# DOMAIN=:80 → plain HTTP on any host/IP (LAN); DOMAIN=app.example.com → automatic HTTPS
+{$DOMAIN::80} {
+	encode zstd gzip
+	reverse_proxy frontend:80
+}

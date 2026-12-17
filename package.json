@@ -1,0 +1,41 @@
+{
+  "name": "my-mono-app",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@9.12.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "start": "docker compose up --build",
+    "start:prod": "docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build",
+    "stop:prod": "docker compose --env-file .env.prod -f docker-compose.prod.yml down",
+    "logs:prod": "docker compose --env-file .env.prod -f docker-compose.prod.yml logs -f --tail=100",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "db:migrate": "pnpm --filter @pkg/db migrate",
+    "db:gen": "pnpm --filter @pkg/db drizzle-kit generate",
+    "db:pull": "./scripts/db-sync.sh pull",
+    "db:push": "./scripts/db-sync.sh push",
+    "db:backup": "./scripts/db-sync.sh backup",
+    "db:list-backups": "./scripts/db-sync.sh list-backups",
+    "db:restore": "./scripts/db-sync.sh restore",
+    "format": "prettier --write \"**/*.{ts,tsx,json,md}\"",
+    "lint:fix": "turbo run lint:fix"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9",
+    "eslint": "^9",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.14.0",
+    "prettier": "^3.3.3",
+    "turbo": "^2.1.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.72.2"
+  }
+}

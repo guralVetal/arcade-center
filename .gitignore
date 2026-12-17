@@ -1,0 +1,30 @@
+node_modules/
+dist/
+build/
+.turbo/
+coverage/
+*.log
+.env
+.env.local
+.env.prod
+*.tsbuildinfo
+.DS_Store
+.vite/
+.pnpm-store/
+firebase-service-account.json
+secrets/*
+!secrets/.gitkeep
+*.pem
+*.key
+.envrc
+*.local
+apps/backend/uploads/
+.db-sync-backups/
+
+# understand-anything scratch
+.ua/.trash-*/
+.ua/intermediate/
+.ua/tmp/
+
+# Claude Code local settings
+.claude/

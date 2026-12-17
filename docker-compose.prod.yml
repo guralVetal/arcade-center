@@ -1,0 +1,147 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mma-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER:?set DB_USER in .env.prod}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env.prod}
+      POSTGRES_DB: ${DB_NAME:?set DB_NAME in .env.prod}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:?set DB_USER in .env.prod} -d ${DB_NAME:?set DB_NAME in .env.prod}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    image: mma-prod-tools:latest
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      target: dev
+    container_name: mma-migrate
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:?set DB_USER in .env.prod}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env.prod}
+      DB_NAME: ${DB_NAME:?set DB_NAME in .env.prod}
+    command: ["pnpm", "--filter", "@pkg/db", "migrate"]
+
+  seed:
+    image: mma-prod-tools:latest
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      target: dev
+    container_name: mma-seed
+    restart: "no"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:?set DB_USER in .env.prod}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env.prod}
+      DB_NAME: ${DB_NAME:?set DB_NAME in .env.prod}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+    command: ["pnpm", "--filter", "@pkg/db", "seed"]
+
+  backend:
+    image: mma-prod-backend:latest
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+      target: prod
+    container_name: mma-backend
+    restart: always
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      seed:    { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:?set DB_USER in .env.prod}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env.prod}
+      DB_NAME: ${DB_NAME:?set DB_NAME in .env.prod}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      FIREBASE_PROJECT_ID:  ${FIREBASE_PROJECT_ID:-}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-}
+      FIREBASE_PRIVATE_KEY:  ${FIREBASE_PRIVATE_KEY:-}
+      FIREBASE_SERVICE_ACCOUNT_FILE: ${FIREBASE_SERVICE_ACCOUNT_FILE:-/secrets/firebase-service-account.json}
+      OPEN_WEATHER_MAP_KEY: ${OPEN_WEATHER_MAP_KEY:-}
+      RAPIDAPI_KEY: ${RAPIDAPI_KEY:-}
+    volumes:
+      - ./secrets:/secrets:ro
+      - uploads:/app/uploads
+
+  scraper:
+    image: mma-prod-scraper:latest
+    build:
+      context: .
+      dockerfile: docker/scraper.Dockerfile
+      target: prod
+    container_name: mma-scraper
+    restart: always
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+    environment:
+      NODE_ENV: production
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:?set DB_USER in .env.prod}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env.prod}
+      DB_NAME: ${DB_NAME:?set DB_NAME in .env.prod}
+      TZ: Europe/Kyiv
+
+  frontend:
+    image: mma-prod-frontend:latest
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+      target: prod
+      args:
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID}
+        VITE_FIREBASE_STORAGE_BUCKET: ${VITE_FIREBASE_STORAGE_BUCKET}
+        VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID}
+    container_name: mma-frontend
+    restart: always
+    depends_on:
+      backend: { condition: service_started }
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: mma-caddy
+    restart: always
+    depends_on:
+      frontend: { condition: service_started }
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-:80}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:
