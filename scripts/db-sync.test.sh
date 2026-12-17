@@ -52,8 +52,10 @@ assert_exit_code        "--help exits 0"       0 "$SCRIPT" --help
 echo
 echo "== backup / list / restore round-trip =="
 # precondition: postgres container must be running
-if ! docker inspect -f '{{.State.Running}}' mma-postgres 2>/dev/null | grep -qx true; then
-  echo "  SKIP: mma-postgres not running — bring it up via docker compose first"
+COMPOSE_FILE="$SCRIPT_DIR/../docker-compose.yml"
+pg_running() { [ -n "$(docker compose -f "$COMPOSE_FILE" ps -q --status running postgres 2>/dev/null)" ]; }
+if ! pg_running; then
+  echo "  SKIP: postgres not running — bring it up via docker compose first"
 else
   # only nuke fixtures this round-trip will create — preserve any pre-pull/pre-push backups
   rm -f "$SCRIPT_DIR/../.db-sync-backups"/manual-*.dump 2>/dev/null || true
@@ -72,14 +74,14 @@ fi
 echo
 echo "== local pre-flight =="
 # Stop postgres temporarily to verify pre-flight rejection.
-if docker inspect -f '{{.State.Running}}' mma-postgres 2>/dev/null | grep -qx true; then
+if pg_running; then
   docker compose -f "$SCRIPT_DIR/../docker-compose.yml" stop postgres >/dev/null 2>&1 || true
   assert_exit_code        "backup aborts when postgres stopped" 1 "$SCRIPT" backup
-  assert_output_contains  "abort mentions postgres"             "mma-postgres" "$SCRIPT" backup
+  assert_output_contains  "abort mentions postgres"             "postgres container is not running" "$SCRIPT" backup
   docker compose -f "$SCRIPT_DIR/../docker-compose.yml" start postgres >/dev/null 2>&1
   # wait for healthcheck
   for _ in 1 2 3 4 5 6 7 8 9 10; do
-    docker exec mma-postgres pg_isready -U postgres >/dev/null 2>&1 && break
+    docker compose -f "$COMPOSE_FILE" exec -T postgres pg_isready -U postgres >/dev/null 2>&1 && break
     sleep 1
   done
 fi

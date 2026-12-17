@@ -44,8 +44,9 @@ and Caddy in front on port 80.
 5. **Firebase:** Firebase Console → Authentication → Settings → Authorized domains → add the server's hostname
    (or IP). Without it, Google sign-in fails with `auth/unauthorized-domain`.
 
-6. Sign in once with the `ADMIN_EMAIL` account, then restart the seed job so that user gets the admin role
-   (the seed only promotes users that already exist):
+6. Sign in with the `ADMIN_EMAIL` account. On sign-in the backend grants that user the admin role
+   if they have no role yet, so the Admin menu appears right away. If the user already had another
+   role, re-run the seed to force the admin role back:
 
    ```bash
    docker compose --env-file .env.prod -f docker-compose.prod.yml up seed

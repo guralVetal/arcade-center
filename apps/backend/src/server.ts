@@ -69,7 +69,7 @@ export function buildApp(deps: AppDeps) {
   app.use("/api/finance",          auth, financeRouter(financeService(deps.env)));
   app.use("/api/oil",              auth, oilRouter(oilService(deps.db)));
   app.use("/api/exchangers_lviv",  auth, exchangersRouter(exchangersService(deps.db)));
-  app.use("/api/user",             auth, userRouter(userService(deps.db, deps.firebase)));
+  app.use("/api/user",             auth, userRouter(userService(deps.db, deps.firebase, deps.env.ADMIN_EMAIL)));
   app.use("/api/games",            auth, requireActive, gamesRouter(gamesService(deps.db), { sudoku: sudokuRouter(sudokuDailyService(deps.db)) }));
   app.use("/api/profile",          auth, requireActive, profileRouter(profileService(deps.db)));
 

@@ -1,9 +1,10 @@
 import "./lib/load-dotenv.js";
 import cron from "node-cron";
-import { createDb } from "@pkg/db";
+import { createDb, schema } from "@pkg/db";
 import { runExchangersJob } from "./jobs/exchangers-lviv.js";
 import { runOilJob } from "./jobs/oil.js";
 import { withCronRun } from "./lib/cron-run.js";
+import { runInitialJobs } from "./lib/initial-run.js";
 import { log } from "./lib/logger.js";
 
 const { db, pool } = createDb({
@@ -28,6 +29,12 @@ cron.schedule("0 8-18/1 * * *", async () => {
 });
 
 log.info("scraper service started");
+
+// Fill empty tables right away instead of waiting for the next cron tick.
+runInitialJobs(db, [
+  { name: "exchangers", table: schema.exchangers,   run: () => safeRun("exchangers", () => runExchangersJob(db)) },
+  { name: "oil",        table: schema.brentOilData, run: () => safeRun("oil", () => runOilJob(db)) },
+], log).catch((err) => log.error("initial run failed", err));
 
 const shutdown = async () => { await pool.end(); process.exit(0); };
 process.on("SIGINT", shutdown);

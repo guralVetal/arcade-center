@@ -1,7 +1,6 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: mma-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
@@ -22,7 +21,6 @@ services:
       context: .
       dockerfile: docker/backend.Dockerfile
       target: dev
-    container_name: mma-migrate
     restart: "no"
     depends_on:
       postgres: { condition: service_healthy }
@@ -39,7 +37,6 @@ services:
       context: .
       dockerfile: docker/backend.Dockerfile
       target: dev
-    container_name: mma-seed
     restart: "no"
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -58,7 +55,6 @@ services:
       context: .
       dockerfile: docker/backend.Dockerfile
       target: dev
-    container_name: mma-backend
     restart: unless-stopped
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -97,7 +93,6 @@ services:
       context: .
       dockerfile: docker/scraper.Dockerfile
       target: dev
-    container_name: mma-scraper
     restart: unless-stopped
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -123,7 +118,6 @@ services:
       context: .
       dockerfile: docker/frontend.Dockerfile
       target: dev
-    container_name: mma-frontend
     restart: unless-stopped
     depends_on:
       backend: { condition: service_started }
