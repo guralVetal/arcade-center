@@ -18,7 +18,7 @@
     "@pkg/db": "workspace:*",
     "@pkg/scraper": "workspace:*",
     "@pkg/shared": "workspace:*",
-    "axios": "^1.7.7",
+    "axios": "^1.22.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "drizzle-orm": "^0.33.0",

@@ -19,7 +19,7 @@
     "@pkg/shared": "workspace:*",
     "@reduxjs/toolkit": "^2.2.7",
     "antd": "^5.21.0",
-    "axios": "^1.7.7",
+    "axios": "^1.22.0",
     "chart.js": "^4.4.4",
     "chartjs-plugin-annotation": "^3.1.0",
     "chartjs-plugin-zoom": "^2.2.0",
